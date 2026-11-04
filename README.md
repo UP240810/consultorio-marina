@@ -55,8 +55,6 @@ Construir un sistema real de administración para un consultorio de psicología 
 
 Todo se guarda en una base de datos relacional real (PostgreSQL en Supabase) con autenticación y *Row Level Security*, y el código está organizado con programación orientada a objetos y patrones de diseño.
 
-> Este proyecto es la segunda evaluación de la materia de Programación Orientada a Objetos.
-
 ---
 
 ## 2. Funcionalidades
