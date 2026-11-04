@@ -11,6 +11,7 @@ export interface IPatientRepository {
   findById(id: string): Promise<Patient | null>;
   create(data: Omit<Patient, "id" | "doctor_id" | "created_at" | "updated_at">): Promise<Patient>;
   update(id: string, data: Partial<Patient>): Promise<Patient>;
+  delete(id: string): Promise<void>;
 }
 
 export class SupabasePatientRepository implements IPatientRepository {
@@ -56,5 +57,11 @@ export class SupabasePatientRepository implements IPatientRepository {
       .single();
     if (error) throw error;
     return updated as Patient;
+  }
+
+  /** Baja física: borra el paciente y, por ON DELETE CASCADE, sus citas, notas, encuestas y documentos. */
+  async delete(id: string): Promise<void> {
+    const { error } = await this.db.from("patients").delete().eq("id", id);
+    if (error) throw error;
   }
 }

@@ -89,29 +89,36 @@ condicionales repetidos por tipo.
 
 **Problema en este proyecto.** Los tres documentos (justificante, constancia,
 permiso escolar) comparten el mismo membrete, tipografía y pie de página; lo
-único que cambia es el título y los párrafos del cuerpo. Sin este patrón,
-`generateDocumentPdf` tendría un `if/else` gigante mezclando maquetado
-(posiciones, fuentes, colores) con el texto de cada tipo de documento, que
-crecería cada vez que se agrega un nuevo tipo de documento.
+único que cambia es el título y los párrafos del cuerpo. Sin este patrón se
+tendría un `if/else` gigante mezclando maquetado (posiciones, fuentes,
+colores) con el texto de cada tipo de documento.
 
-**Solución aplicada.** `buildBodyParagraphs(req)` es el punto de variación:
-según `document_type`, arma los párrafos correctos, pero **todo el resto**
-del documento (membrete, título, firma, pie de página) se construye una sola
-vez en `generateDocumentPdf`, reutilizado sin importar el tipo.
+**Solución aplicada.** Una clase base abstracta `DocumentTemplate` implementa
+una sola vez el armado del PDF (membrete, título, firma y pie) en `render()`
+y deja dos puntos de variación abstractos: `title` y `buildBody()`. Cada tipo
+de documento es una **subclase** (herencia) que los redefine
+(polimorfismo). `DocumentTemplateFactory.create(type)` decide qué subclase
+instanciar, y la ruta API solo conoce la clase base.
 
 ```ts
-function buildBodyParagraphs(req: DocumentRequest): string[] {
-  switch (req.document_type) {
-    case "justificante": return [/* párrafos de justificante */];
-    case "constancia": return [/* párrafos de constancia */];
-    case "permiso_escolar": return [/* párrafos de permiso */];
-  }
+export abstract class DocumentTemplate {
+  protected abstract readonly title: string;
+  protected abstract buildBody(req: DocumentRequest): string[];
+  async render(req: DocumentRequest): Promise<Uint8Array> { /* membrete + cuerpo + firma */ }
+}
+
+export class JustificanteTemplate extends DocumentTemplate { /* title + buildBody */ }
+export class ConstanciaTemplate extends DocumentTemplate { /* title + buildBody */ }
+export class PermisoEscolarTemplate extends DocumentTemplate { /* title + buildBody */ }
+
+export class DocumentTemplateFactory {
+  static create(type: DocumentType): DocumentTemplate { /* switch -> new XTemplate() */ }
 }
 ```
 
-**Consecuencias.** Agregar un cuarto tipo de documento significa añadir un
-caso a `buildBodyParagraphs` y a `TITLES`, sin tocar el membrete, la firma
-ni el pie de página ya probados.
+**Consecuencias.** Agregar un cuarto tipo de documento significa crear una
+subclase nueva y un caso en la fábrica, sin tocar el membrete, la firma ni
+el pie de página ya probados.
 
 **Code smell que resuelve:** *Switch Statements* — el mismo condicional
 por tipo repetido cada vez que se necesita dibujar un documento.

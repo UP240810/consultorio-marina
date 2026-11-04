@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { SupabasePatientRepository } from "@/lib/repositories/PatientRepository";
 import SessionNoteForm from "@/components/SessionNoteForm";
+import DeletePatientButton from "@/components/DeletePatientButton";
 
 function calculateAge(birthDate: string | null): number | null {
   if (!birthDate) return null;
@@ -59,6 +60,7 @@ export default async function PatientDetailPage({ params }: { params: { id: stri
           >
             Generar documento
           </Link>
+          <DeletePatientButton patientId={patient.id} name={patient.full_name} />
         </div>
       </header>
 

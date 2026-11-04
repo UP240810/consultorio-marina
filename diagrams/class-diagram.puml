@@ -1,7 +1,8 @@
 @startuml class-diagram
-title Consultorio Marina Velázquez Tristán — Diagrama de Clases (POO)
+title Consultorio Marina Velázquez Tristán — Diagrama de Clases (código real)
 skinparam classAttributeIconSize 0
 skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
 skinparam class {
   BackgroundColor #F5F3FF
   BorderColor #6D28D9
@@ -9,161 +10,174 @@ skinparam class {
   FontColor #2E1065
 }
 
-abstract class Entity {
-  +id: UUID
-  +createdAt: DateTime
+package "Modelo de dominio — src/types/index.ts" {
+  interface Patient {
+    +id: string
+    +full_name: string
+    +birth_date: string | null
+    +phone: string
+    +emergency_contact_name: string
+    +emergency_contact_phone: string
+    +current_medication: string | null
+    +status: PatientStatus
+  }
+  interface Appointment {
+    +id: string
+    +patient_id: string
+    +scheduled_at: string
+    +duration_minutes: number
+    +status: AppointmentStatus
+    +confirm_token: string
+    +price: number
+  }
+  interface SessionNote {
+    +content: string
+  }
+  interface SessionSurvey {
+    +mood_answers: Record
+    +discharge_readiness: number
+    +risk_factor: boolean
+    +risk_factor_detail: string | null
+  }
+  interface FinanceEntry {
+    +kind: FinanceKind
+    +concept: string
+    +amount: number
+  }
+  interface DocumentRequest {
+    +document_type: DocumentType
+    +patient_name: string
+    +period_start: string
+  }
+  enum PatientStatus { activo\nde_alta\npausado }
+  enum AppointmentStatus { agendada\nconfirmada\ncancelada\ncompletada\nno_asistio }
+  enum FinanceKind { ingreso\ngasto }
+  enum DocumentType { justificante\nconstancia\npermiso_escolar }
 }
 
-class Doctor {
-  +fullName: string
-  +professionalLicense: string
-  +mastersLicense: string
-  +specialty: string
+package "Persistencia — src/lib/repositories (Repository)" {
+  interface IPatientRepository {
+    +findAll(): Promise<Patient[]>
+    +findById(id): Promise<Patient | null>
+    +create(data): Promise<Patient>
+    +update(id, data): Promise<Patient>
+    +delete(id): Promise<void>
+  }
+  class SupabasePatientRepository {
+    -db: SupabaseClient
+  }
+  interface IAppointmentRepository {
+    +findByDateRange(from, to)
+    +findById(id)
+    +findByToken(token)
+    +create(data)
+    +updateStatus(id, status)
+    +confirmByToken(token)
+    +findPendingReminders(from, to)
+    +markReminderSent(id)
+    +delete(id): Promise<void>
+  }
+  class SupabaseAppointmentRepository {
+    -db: SupabaseClient
+  }
+  IPatientRepository <|.. SupabasePatientRepository
+  IAppointmentRepository <|.. SupabaseAppointmentRepository
 }
 
-class Patient {
-  +fullName: string
-  +birthDate: Date
-  +occupation: string
-  +phone: string
-  +emergencyContactName: string
-  +emergencyContactPhone: string
-  +currentMedication: string
-  +status: PatientStatus
-  +age(): number
-  +isActive(): boolean
+package "Conexión — src/lib/supabase (Singleton)" {
+  class SupabaseClients <<module>> {
+    -adminClient: SupabaseClient
+    -browserClient: SupabaseClient
+    +getSupabaseServerClient()
+    +getSupabaseAdminClient()
+    +getSupabaseBrowserClient()
+  }
 }
 
-enum PatientStatus {
-  ACTIVO
-  DE_ALTA
-  PAUSADO
+package "Notificaciones — Strategy" {
+  interface NotificationChannel {
+    +send(to, subject, message): Promise<void>
+  }
+  class EmailChannel {
+    -resend: Resend
+  }
+  class WhatsAppChannel
+  class NotificationService {
+    -channel: NotificationChannel
+    +setChannel(channel)
+    +notify(to, subject, message)
+  }
+  NotificationChannel <|.. EmailChannel
+  NotificationChannel <|.. WhatsAppChannel
+  NotificationService o-- NotificationChannel
 }
 
-class Appointment {
-  +scheduledAt: DateTime
-  +durationMinutes: int
-  +status: AppointmentStatus
-  +confirmToken: UUID
-  +price: Decimal
-  +confirm(): void
-  +cancel(): void
-  +markCompleted(): void
-  +isWithinBusinessHours(): boolean
+package "Encuestas — Observer" {
+  interface SurveyObserver {
+    +onSurveySubmitted(survey, patient): Promise<void>
+  }
+  class RiskAlertObserver {
+    -notifier: NotificationService
+  }
+  class StatisticsObserver
+  class SurveyService {
+    -observers: SurveyObserver[]
+    +subscribe(observer)
+    +notifyAll(survey, patient)
+  }
+  SurveyObserver <|.. RiskAlertObserver
+  SurveyObserver <|.. StatisticsObserver
+  SurveyService o-- SurveyObserver
+  RiskAlertObserver --> NotificationService
 }
 
-enum AppointmentStatus {
-  AGENDADA
-  CONFIRMADA
-  CANCELADA
-  COMPLETADA
-  NO_ASISTIO
-}
-
-class SessionNote {
-  +content: string
-  +edit(newContent: string): void
-}
-
-class SessionSurvey {
-  +moodAnswers: Map<string, string>
-  +dischargeReadiness: int <<1..10>>
-  +riskFactor: boolean
-  +riskFactorDetail: string
-  +emergencyContactNotified: boolean
-  +flagRisk(detail: string): void
-  +notifyEmergencyContactIfNeeded(): void
-}
-
-class FinanceEntry {
-  +kind: FinanceKind
-  +concept: string
-  +amount: Decimal
-  +entryDate: Date
-}
-
-enum FinanceKind {
-  INGRESO
-  GASTO
-}
-
-class IssuedDocument {
-  +documentType: DocumentType
-  +periodStart: Date
-  +periodEnd: Date
-  +diagnosisText: string
-  +customReason: string
-  +filePath: string
-  +generate(): Buffer
-}
-
-enum DocumentType {
-  JUSTIFICANTE
-  CONSTANCIA
-  PERMISO_ESCOLAR
-}
-
-class ReminderLog {
-  +channel: string
-  +status: string
-  +detail: string
-  +sentAt: DateTime
-}
-
-' --- Servicios / capa de aplicación (no son entidades de BD) ---
-class AppointmentScheduler {
-  +findAvailableSlots(date: Date): Slot[]
-  +book(patientId: UUID, slot: Slot): Appointment
-  +sendDailyReminders(): void
-}
-
-class SurveyService {
-  +submit(appointmentId: UUID, answers): SessionSurvey
-  -checkRiskAndAlert(survey: SessionSurvey): void
-}
-
-class DocumentGenerator {
-  +generate(request: DocumentRequest): IssuedDocument
-}
-
-class NotificationService {
-  +send(channel: string, to: string, message: string): void
+package "Documentos PDF — Herencia + Factory Method" {
+  abstract class DocumentTemplate {
+    #{abstract} title: string
+    #{abstract} buildBody(req): string[]
+    +render(req): Promise<Uint8Array>
+  }
+  class JustificanteTemplate {
+    #title
+    #buildBody(req)
+  }
+  class ConstanciaTemplate {
+    #title
+    #buildBody(req)
+  }
+  class PermisoEscolarTemplate {
+    #title
+    #buildBody(req)
+  }
+  class DocumentTemplateFactory {
+    +{static} create(type: DocumentType): DocumentTemplate
+  }
+  DocumentTemplate <|-- JustificanteTemplate
+  DocumentTemplate <|-- ConstanciaTemplate
+  DocumentTemplate <|-- PermisoEscolarTemplate
+  DocumentTemplateFactory ..> DocumentTemplate : crea
 }
 
 class StatisticsService {
-  +monthlyIncome(): Decimal
-  +monthlyExpenses(): Decimal
-  +balance(): Decimal
-  +appointmentsPerWeek(): Report
+  -db: SupabaseClient
+  +monthSummary(from, to): MonthSummary
+  +incomeVsExpenseByMonth(n)
 }
 
-Entity <|-- Doctor
-Entity <|-- Patient
-Entity <|-- Appointment
-Entity <|-- SessionNote
-Entity <|-- SessionSurvey
-Entity <|-- FinanceEntry
-Entity <|-- IssuedDocument
-Entity <|-- ReminderLog
+Patient "1" -- "*" Appointment : agenda
+Patient "1" -- "*" SessionNote : acumula
+Appointment "1" -- "0..1" SessionSurvey : genera
+Appointment "0..1" -- "*" FinanceEntry : produce
+Patient ..> PatientStatus
+Appointment ..> AppointmentStatus
+FinanceEntry ..> FinanceKind
+DocumentRequest ..> DocumentType
 
-Doctor "1" --> "*" Patient : atiende
-Patient "1" --> "*" Appointment : agenda
-Patient "1" --> "*" IssuedDocument : recibe
-Appointment "1" --> "0..1" SessionNote : genera
-Appointment "1" --> "0..1" SessionSurvey : genera
-Appointment "0..1" --> "*" ReminderLog : registra
-Appointment "0..1" --> "0..1" FinanceEntry : produce
-Patient *-- PatientStatus
-Appointment *-- AppointmentStatus
-FinanceEntry *-- FinanceKind
-IssuedDocument *-- DocumentType
-
-AppointmentScheduler ..> Appointment : crea/consulta
-AppointmentScheduler ..> NotificationService : usa
-SurveyService ..> SessionSurvey : crea
-SurveyService ..> NotificationService : usa (alerta de riesgo)
-DocumentGenerator ..> IssuedDocument : crea
-StatisticsService ..> FinanceEntry : consulta
-StatisticsService ..> Appointment : consulta
-
+SupabasePatientRepository ..> Patient
+SupabaseAppointmentRepository ..> Appointment
+SurveyService ..> SessionSurvey
+DocumentTemplate ..> DocumentRequest
+StatisticsService ..> FinanceEntry
+StatisticsService ..> Appointment
+SupabasePatientRepository ..> SupabaseClients : usa cliente
 @enduml

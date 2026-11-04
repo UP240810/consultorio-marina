@@ -15,6 +15,7 @@ export interface IAppointmentRepository {
   confirmByToken(token: string): Promise<Appointment>;
   findPendingReminders(dayStart: string, dayEnd: string): Promise<Appointment[]>;
   markReminderSent(id: string): Promise<void>;
+  delete(id: string): Promise<void>;
 }
 
 export class SupabaseAppointmentRepository implements IAppointmentRepository {
@@ -112,6 +113,12 @@ export class SupabaseAppointmentRepository implements IAppointmentRepository {
       .from("appointments")
       .update({ reminder_sent_at: new Date().toISOString() })
       .eq("id", id);
+    if (error) throw error;
+  }
+
+  /** Baja física de una cita (las notas quedan con appointment_id = NULL). */
+  async delete(id: string): Promise<void> {
+    const { error } = await this.db.from("appointments").delete().eq("id", id);
     if (error) throw error;
   }
 }
