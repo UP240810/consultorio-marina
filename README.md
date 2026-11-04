@@ -45,17 +45,17 @@ Agenda · Expedientes · Recordatorios por correo · Encuestas post‑sesión ·
 
 ## 1. Objetivo del proyecto
 
-Construir un **sistema real de administración para un consultorio de psicología** que reemplace la agenda en papel y los archivos sueltos, centralizando en una sola aplicación web:
+Construir un sistema real de administración para un consultorio de psicología que reemplace la agenda en papel y los archivos sueltos, centralizando en una sola aplicación web:
 
-- **La agenda clínica** con horario de atención (08:00–20:00, sesiones de 50 min).
-- **El expediente de cada paciente** (datos, contacto de emergencia, medicación, notas de sesión).
-- **El ciclo completo de una cita:** agendar → recordatorio por correo con enlace único → confirmación del paciente → atención → encuesta post‑sesión con detección de factor de riesgo.
-- **Documentos oficiales en PDF** (justificante, constancia y permiso escolar) con membrete y cédulas profesionales.
-- **Control financiero** de ingresos y gastos, con estadísticas mensuales.
+- La agenda clínica con horario de atención (08:00–20:00, sesiones de 50 min).
+- El expediente de cada paciente (datos, contacto de emergencia, medicación, notas de sesión).
+- El ciclo completo de una cita: agendar → recordatorio por correo con enlace único → confirmación del paciente → atención → encuesta post‑sesión con detección de factor de riesgo.
+- Documentos oficiales en PDF (justificante, constancia y permiso escolar) con membrete y cédulas profesionales.
+- Control financiero de ingresos y gastos, con estadísticas mensuales.
 
-Todo se guarda en una **base de datos relacional real (PostgreSQL en Supabase)** con autenticación y *Row Level Security*, y el código está organizado con **programación orientada a objetos** y **patrones de diseño**.
+Todo se guarda en una base de datos relacional real (PostgreSQL en Supabase) con autenticación y *Row Level Security*, y el código está organizado con programación orientada a objetos y patrones de diseño.
 
-> Este proyecto es la **segunda evaluación** de la materia de Programación Orientada a Objetos.
+> Este proyecto es la segunda evaluación de la materia de Programación Orientada a Objetos.
 
 ---
 
