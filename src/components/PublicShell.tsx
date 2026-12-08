@@ -14,7 +14,7 @@ export default function PublicShell({
   return (
     <main className="flex min-h-screen flex-col bg-paper">
       <header className="flex items-center gap-2.5 bg-brand-900 px-6 py-4 sm:px-10">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-white font-display text-lg leading-none text-brand-700">Ψ</span>
+        <span className="inline-flex h-8 w-8 items-center justify-center font-display text-[26px] leading-none text-white">Ψ</span>
         <span className="text-sm font-semibold text-white">Consultorio Marina Velázquez</span>
       </header>
       <div className="flex flex-1 items-start justify-center px-5 pb-16 pt-4 sm:items-center sm:pt-0">

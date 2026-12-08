@@ -22,7 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <div className="bg-brand-900 text-white">
       <aside className="flex flex-col gap-6 px-4 py-5 lg:sticky lg:top-0 lg:h-screen">
         <div className="flex items-center gap-2.5 px-1">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-white font-display text-lg leading-none text-brand-700">Ψ</span>
+          <span className="inline-flex h-8 w-8 items-center justify-center font-display text-[26px] leading-none text-white">Ψ</span>
           <div className="leading-tight">
             <p className="text-sm font-semibold text-white">Consultorio</p>
             <p className="text-xs text-brand-200">Marina Velázquez</p>
