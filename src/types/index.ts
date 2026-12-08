@@ -13,6 +13,7 @@ export interface Patient {
   current_medication: string | null;
   status: PatientStatus;
   intake_notes: string | null;
+  whatsapp_opt_in: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -41,7 +42,7 @@ export interface Appointment {
 
 export interface SessionNote {
   id: string;
-  appointment_id: string;
+  appointment_id: string | null;
   patient_id: string;
   doctor_id: string;
   content: string;
@@ -58,8 +59,21 @@ export interface SessionSurvey {
   risk_factor: boolean;
   risk_factor_detail: string | null;
   emergency_contact_notified: boolean;
+  reviewed_at: string | null;
+  created_at: string;
+  patients?: Pick<Patient, "id" | "full_name" | "phone" | "emergency_contact_name" | "emergency_contact_phone">;
+}
+
+export interface ScheduleBlock {
+  id: string;
+  doctor_id: string;
+  starts_at: string;
+  ends_at: string;
+  reason: string | null;
   created_at: string;
 }
+
+export type ReminderChannel = "email" | "whatsapp" | "whatsapp_manual";
 
 export type FinanceKind = "ingreso" | "gasto";
 

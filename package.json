@@ -2,13 +2,14 @@
   "name": "consultorio-marina",
   "version": "1.0.0",
   "private": true,
-  "description": "Organizador de consultorio psicológico — Marina Velázquez Tristán",
+  "description": "Agenda, expedientes y recordatorios para el consultorio de psicología de Marina Velázquez Tristán",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "quotes:generate": "python3 scripts/generate_quotes.py"
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
@@ -32,6 +33,10 @@
     "autoprefixer": "^10.4.19",
     "postcss": "^8.4.39",
     "tailwindcss": "^3.4.4",
-    "typescript": "^5.5.3"
+    "typescript": "^5.5.3",
+    "tsx": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18.18"
   }
 }

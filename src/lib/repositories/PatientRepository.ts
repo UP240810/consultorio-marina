@@ -1,17 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Patient } from "@/types";
+import { nationalNumber } from "@/lib/utils/phone";
 
-/**
- * Patrón Repository: separa la lógica de acceso a datos (Supabase) del
- * resto de la aplicación. Los componentes y rutas API dependen de esta
- * interfaz, no de detalles de la base de datos.
- */
 export interface IPatientRepository {
   findAll(): Promise<Patient[]>;
   findById(id: string): Promise<Patient | null>;
   create(data: Omit<Patient, "id" | "doctor_id" | "created_at" | "updated_at">): Promise<Patient>;
   update(id: string, data: Partial<Patient>): Promise<Patient>;
   delete(id: string): Promise<void>;
+  findByPhone(phone: string): Promise<Patient[]>;
 }
 
 export class SupabasePatientRepository implements IPatientRepository {
@@ -59,7 +56,14 @@ export class SupabasePatientRepository implements IPatientRepository {
     return updated as Patient;
   }
 
-  /** Baja física: borra el paciente y, por ON DELETE CASCADE, sus citas, notas, encuestas y documentos. */
+  async findByPhone(phone: string): Promise<Patient[]> {
+    const national = nationalNumber(phone);
+    if (!national) return [];
+    const { data, error } = await this.db.from("patients").select("*").like("phone_digits", `%${national}`);
+    if (error) throw error;
+    return data as Patient[];
+  }
+
   async delete(id: string): Promise<void> {
     const { error } = await this.db.from("patients").delete().eq("id", id);
     if (error) throw error;

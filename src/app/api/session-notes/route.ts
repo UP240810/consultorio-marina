@@ -1,28 +1,19 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { errorResponse, readJson, requireUser, unauthorized } from "@/lib/http";
 
 export async function POST(request: Request) {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-
-  const body = await request.json();
-  if (!body.patient_id || !body.content) {
-    return NextResponse.json({ error: "Faltan datos de la nota" }, { status: 400 });
+  const session = await requireUser();
+  if (!session) return unauthorized();
+  const body = await readJson<{ patient_id?: string; appointment_id?: string; content?: string }>(request);
+  const content = (body.content || "").trim();
+  if (!body.patient_id || !content) {
+    return NextResponse.json({ error: "Escribe el contenido de la nota." }, { status: 400 });
   }
-
-  const { data, error } = await supabase
+  const { data, error } = await session.supabase
     .from("session_notes")
-    .insert({
-      patient_id: body.patient_id,
-      appointment_id: body.appointment_id || null,
-      content: body.content,
-    })
+    .insert({ patient_id: body.patient_id, appointment_id: body.appointment_id || null, content })
     .select()
     .single();
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ note: data });
+  if (error) return errorResponse(error);
+  return NextResponse.json({ note: data }, { status: 201 });
 }

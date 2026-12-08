@@ -1,53 +1,40 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { SupabasePatientRepository } from "@/lib/repositories/PatientRepository";
+import { errorResponse, readJson, requireUser, unauthorized } from "@/lib/http";
+import { sanitizePatientInput } from "@/lib/patients";
 
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-
-  const body = await request.json();
-  const repo = new SupabasePatientRepository(supabase);
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  const session = await requireUser();
+  if (!session) return unauthorized();
   try {
-    const patient = await repo.update(params.id, body);
+    const patient = await new SupabasePatientRepository(session.supabase).findById(params.id);
+    if (!patient) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
     return NextResponse.json({ patient });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-
-  const repo = new SupabasePatientRepository(supabase);
+export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+  const session = await requireUser();
+  if (!session) return unauthorized();
+  const { data, error } = sanitizePatientInput(await readJson(request), true);
+  if (error) return NextResponse.json({ error }, { status: 400 });
   try {
-    const patient = await repo.findById(params.id);
-    if (!patient) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const patient = await new SupabasePatientRepository(session.supabase).update(params.id, data);
     return NextResponse.json({ patient });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-
-  const repo = new SupabasePatientRepository(supabase);
+  const session = await requireUser();
+  if (!session) return unauthorized();
   try {
-    await repo.delete(params.id);
+    await new SupabasePatientRepository(session.supabase).delete(params.id);
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }

@@ -1,0 +1,20 @@
+sequenceDiagram
+  autonumber
+  participant Cron as Vercel Cron 8:00
+  participant S as AppointmentService
+  participant B as MessageBuilder
+  participant W as WhatsAppChannel + Adapter
+  participant P as Paciente
+  participant H as /api/whatsapp/webhook
+  Cron->>S: sendPendingReminders(1 día)
+  S->>B: forPatient().aboutAppointment().asReminder()
+  B-->>S: texto + plantilla [nombre, fecha, hora, enlace]
+  S->>W: send() vía LoggedChannel (bitácora)
+  W->>P: plantilla "recordatorio_cita"
+  P-->>H: responde "SI" / "NO" (o toca el botón)
+  H->>H: verifica firma X-Hub-Signature-256
+  H->>S: handleWhatsAppReply(from, texto)
+  S->>S: parseReply → ConfirmCommand / CancelCommand
+  S->>S: AppointmentState valida la transición
+  S-->>H: respuesta "Tu cita quedó confirmada"
+  H->>P: mensaje de respuesta (ventana de 24 h abierta)

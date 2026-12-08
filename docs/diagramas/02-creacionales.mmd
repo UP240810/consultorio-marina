@@ -1,0 +1,37 @@
+classDiagram
+  direction LR
+  class SupabaseClients {
+    <<Singleton>>
+    -adminClient$ SupabaseClient
+    +getSupabaseAdminClient()$ SupabaseClient
+    +getSupabaseBrowserClient()$ SupabaseClient
+  }
+  class DocumentTemplateFactory {
+    <<Factory Method>>
+    +create(type)$ DocumentTemplate
+  }
+  class DocumentTemplate {
+    <<abstract>>
+    #title string
+    #buildBody(req)* string[]
+    +render(req) Uint8Array
+  }
+  DocumentTemplate <|-- JustificanteTemplate
+  DocumentTemplate <|-- ConstanciaTemplate
+  DocumentTemplate <|-- PermisoEscolarTemplate
+  DocumentTemplateFactory ..> DocumentTemplate : crea
+  class ChannelFactory {
+    <<Factory>>
+    +whatsAppProvider(env)$ WhatsAppProvider
+    +createService(db)$ NotificationService
+  }
+  class AppointmentMessageBuilder {
+    <<Builder>>
+    +forPatient(p) this
+    +aboutAppointment(a) this
+    +asReminder() this
+    +asSurveyInvitation() this
+    +asConfirmedReply() this
+    +build() MessageContent
+  }
+  ChannelFactory ..> NotificationService : crea

@@ -3,73 +3,92 @@ import { StatisticsService } from "@/lib/services/StatisticsService";
 import FinanceChart from "@/components/FinanceChart";
 import FinanceEntryForm from "@/components/FinanceEntryForm";
 import StatsRow from "@/components/StatsRow";
+import { endOfMonth, formatDate, startOfMonth, todayInClinic } from "@/lib/utils/timezone";
 
-function monthRangeISO() {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
-}
+export const dynamic = "force-dynamic";
 
-export default async function EstadisticasPage() {
+export default async function FinanzasPage() {
   const supabase = getSupabaseServerClient();
   const stats = new StatisticsService(supabase);
-  const { start, end } = monthRangeISO();
+  const today = todayInClinic();
 
-  const [summary, chartData] = await Promise.all([
-    stats.monthSummary(start, end),
+  const [summary, chartData, { data: entries }] = await Promise.all([
+    stats.monthSummary(startOfMonth(today), endOfMonth(today)),
     stats.incomeVsExpenseByMonth(6),
+    supabase.from("finance_entries").select("*").order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(15),
   ]);
 
-  const { data: recentEntries } = await supabase
-    .from("finance_entries")
-    .select("*")
-    .order("entry_date", { ascending: false })
-    .limit(8);
+  const attended = summary.appointmentsCompleted + summary.appointmentsNoShow;
+  const noShowRate = attended ? Math.round((summary.appointmentsNoShow / attended) * 100) : 0;
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl text-plum">Estadísticas</h1>
+      <div>
+        <h1 className="page-title">Finanzas</h1>
+        <p className="page-subtitle first-letter:uppercase">{formatDate(today, { month: "long", year: "numeric" })}</p>
+      </div>
 
       <StatsRow
         items={[
           { label: "Ingresos del mes", value: `$${summary.income.toLocaleString("es-MX")}` },
           { label: "Gastos del mes", value: `$${summary.expenses.toLocaleString("es-MX")}` },
+          { label: "Balance", value: `$${summary.balance.toLocaleString("es-MX")}`, tone: summary.balance >= 0 ? "ok" : "risk" },
           {
-            label: "Balance del mes",
-            value: `$${summary.balance.toLocaleString("es-MX")}`,
-            highlight: summary.balance >= 0 ? "ok" : "risk",
+            label: "Sesiones completadas",
+            value: String(summary.appointmentsCompleted),
+            hint: `${noShowRate}% de inasistencia · ${summary.appointmentsCancelled} canceladas`,
           },
-          { label: "Citas completadas", value: String(summary.appointmentsCompleted) },
-        ]}
-      />
-      <StatsRow
-        items={[
-          { label: "Citas canceladas", value: String(summary.appointmentsCancelled) },
-          { label: "Inasistencias", value: String(summary.appointmentsNoShow) },
         ]}
       />
 
-      <section className="card p-6">
-        <h2 className="font-display text-lg text-plum mb-4">Ingresos vs. gastos (últimos 6 meses)</h2>
-        <FinanceChart data={chartData} />
+      <section className="card">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3.5">
+          <h2 className="section-title">Últimos seis meses</h2>
+          <div className="flex gap-4 text-xs text-ink-muted">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-brand-600" /> Ingresos
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-brand-200" /> Gastos
+            </span>
+          </div>
+        </div>
+        <div className="px-3 py-4">
+          <FinanceChart data={chartData} />
+        </div>
       </section>
 
-      <section className="card p-6 space-y-4">
-        <h2 className="font-display text-lg text-plum">Registrar movimiento</h2>
-        <FinanceEntryForm />
-        <ul className="divide-y divide-lilac/15 mt-4">
-          {(recentEntries || []).map((e) => (
-            <li key={e.id} className="py-2 flex justify-between text-sm">
-              <span>
-                {e.concept} · {new Date(e.entry_date).toLocaleDateString("es-MX")}
-              </span>
-              <span className={e.kind === "ingreso" ? "text-ok" : "text-risk"}>
-                {e.kind === "ingreso" ? "+" : "-"}${Number(e.amount).toLocaleString("es-MX")}
-              </span>
-            </li>
-          ))}
-        </ul>
+      <section className="card">
+        <div className="border-b border-line px-5 py-3.5">
+          <h2 className="section-title">Movimientos</h2>
+          <p className="text-xs text-ink-muted">Las sesiones completadas con costo se registran solas como ingreso.</p>
+        </div>
+        <div className="border-b border-line px-5 py-4">
+          <FinanceEntryForm />
+        </div>
+        <table className="w-full text-sm">
+          <tbody className="divide-y divide-line">
+            {(entries ?? []).map((e) => (
+              <tr key={e.id}>
+                <td className="w-28 px-5 py-2.5 text-xs tabular-nums text-ink-muted">
+                  {formatDate(e.entry_date, { day: "numeric", month: "short" })}
+                </td>
+                <td className="py-2.5 text-ink">
+                  {e.concept}
+                  {e.appointment_id && <span className="ml-2 text-xs text-ink-faint">automático</span>}
+                </td>
+                <td className={`px-5 py-2.5 text-right tabular-nums ${e.kind === "ingreso" ? "text-ok" : "text-ink-soft"}`}>
+                  {e.kind === "ingreso" ? "+" : "−"}${Number(e.amount).toLocaleString("es-MX")}
+                </td>
+              </tr>
+            ))}
+            {(entries ?? []).length === 0 && (
+              <tr>
+                <td className="px-5 py-5 text-sm text-ink-muted">Sin movimientos registrados.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </section>
     </div>
   );

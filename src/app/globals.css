@@ -6,7 +6,96 @@
   color-scheme: light;
 }
 
-.psi-mark {
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-feature-settings: "tnum" 0;
+}
+
+::selection {
+  background: #ECE4F3;
+}
+
+@layer components {
+  .brand-mark {
+    @apply inline-flex items-center justify-center rounded-md bg-brand-600 font-display text-white leading-none;
+  }
+
+  .page-title {
+    @apply font-display text-[28px] leading-tight tracking-[-0.01em] text-brand-800;
+  }
+
+  .page-subtitle {
+    @apply mt-1 text-sm text-ink-muted;
+  }
+
+  .section-title {
+    @apply text-[15px] font-semibold text-brand-800;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-medium uppercase tracking-[0.08em] text-brand-500;
+  }
+
+  .card {
+    @apply rounded-card border border-line bg-white;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-brand-600 text-white hover:bg-brand-700;
+  }
+
+  .btn-secondary {
+    @apply btn border border-brand-200 bg-white text-brand-700 hover:bg-brand-50;
+  }
+
+  .btn-ghost {
+    @apply btn text-brand-700 hover:bg-brand-50 hover:text-brand-800;
+  }
+
+  .btn-danger {
+    @apply btn border border-risk/30 bg-white text-risk hover:bg-risk-bg;
+  }
+
+  .input-field {
+    @apply w-full rounded-md border border-line-strong bg-white px-3 py-2 text-sm text-ink placeholder:text-ink-faint transition-colors focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:bg-paper;
+  }
+
+  .field-label {
+    @apply mb-1.5 block text-[13px] font-medium text-ink-soft;
+  }
+
+  .field-hint {
+    @apply mt-1 text-xs text-ink-muted;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[11px] font-medium;
+  }
+
+  .link {
+    @apply font-medium text-brand-600 underline-offset-2 hover:text-brand-700 hover:underline;
+  }
+}
+
+.login-legacy {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  color: #2e1065;
+  background: #fbfaff;
+}
+
+.login-legacy .font-display {
+  font-family: var(--font-fraunces), Georgia, serif;
+}
+
+.login-psi-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -18,22 +107,18 @@
   line-height: 1;
 }
 
-.btn-primary {
-  @apply bg-violet text-white rounded-card px-4 py-2 font-medium hover:bg-plum transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+.login-btn-primary {
+  @apply rounded-[0.65rem] bg-[#6D28D9] px-4 py-2 font-medium text-white transition-colors hover:bg-[#4C1D95] disabled:cursor-not-allowed disabled:opacity-50;
 }
 
-.btn-secondary {
-  @apply bg-white border border-lilac/40 text-plum rounded-card px-4 py-2 font-medium hover:bg-mist transition-colors;
+.login-btn-secondary {
+  @apply rounded-[0.65rem] border border-[#8B5CF6]/40 bg-white px-4 py-2 font-medium text-[#4C1D95] transition-colors hover:bg-[#F5F3FF];
 }
 
-.input-field {
-  @apply w-full rounded-card border border-lilac/30 bg-white px-3 py-2 text-ink placeholder:text-ink/40 focus:outline-none focus:ring-2 focus:ring-lilac;
+.login-input {
+  @apply w-full rounded-[0.65rem] border border-[#8B5CF6]/30 bg-white px-3 py-2 text-[#2E1065] placeholder:text-[#2E1065]/40 focus:outline-none focus:ring-2 focus:ring-[#8B5CF6];
 }
 
-.field-label {
-  @apply block text-sm font-medium text-plum mb-1;
-}
-
-.card {
-  @apply bg-white border border-lilac/15 rounded-card shadow-sm;
+.login-label {
+  @apply mb-1 block text-sm font-medium text-[#4C1D95];
 }

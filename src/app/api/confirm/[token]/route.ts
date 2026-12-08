@@ -1,21 +1,16 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
-import { SupabaseAppointmentRepository } from "@/lib/repositories/AppointmentRepository";
+import { AppointmentService } from "@/lib/appointments/AppointmentService";
+import { errorResponse, readJson } from "@/lib/http";
 
-/**
- * Ruta pública (sin sesión). El paciente llega aquí desde el enlace que le
- * envía el recordatorio diario. Usa el cliente con Service Role porque no
- * hay usuario autenticado, pero solo expone la confirmación de UNA cita
- * identificada por un UUID de token impredecible (confirm_token).
- */
-export async function POST(_request: Request, { params }: { params: { token: string } }) {
-  const admin = getSupabaseAdminClient();
-  const repo = new SupabaseAppointmentRepository(admin as any);
-
+export async function POST(request: Request, { params }: { params: { token: string } }) {
+  const { action = "confirmar" } = await readJson<{ action?: "confirmar" | "cancelar" }>(request);
+  const service = new AppointmentService(getSupabaseAdminClient() as any);
   try {
-    const appointment = await repo.confirmByToken(params.token);
-    return NextResponse.json({ appointment });
-  } catch (err: any) {
-    return NextResponse.json({ error: "Enlace inválido o cita no encontrada." }, { status: 404 });
+    const appointment =
+      action === "cancelar" ? await service.cancelByToken(params.token) : await service.confirmByToken(params.token);
+    return NextResponse.json({ status: appointment.status, scheduled_at: appointment.scheduled_at });
+  } catch (err) {
+    return errorResponse(err);
   }
 }

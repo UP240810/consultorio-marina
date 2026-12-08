@@ -1,54 +1,40 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { SupabasePatientRepository } from "@/lib/repositories/PatientRepository";
+import { errorResponse, readJson, requireUser, unauthorized } from "@/lib/http";
+import { sanitizePatientInput } from "@/lib/patients";
 
 export async function POST(request: Request) {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-
-  const body = await request.json();
-  const required = ["full_name", "phone", "emergency_contact_name", "emergency_contact_phone"];
-  for (const field of required) {
-    if (!body[field]) {
-      return NextResponse.json({ error: `Falta el campo ${field}` }, { status: 400 });
-    }
-  }
-
-  const repo = new SupabasePatientRepository(supabase);
+  const session = await requireUser();
+  if (!session) return unauthorized();
+  const { data, error } = sanitizePatientInput(await readJson(request), false);
+  if (error) return NextResponse.json({ error }, { status: 400 });
   try {
-    const patient = await repo.create({
-      full_name: body.full_name,
-      birth_date: body.birth_date || null,
-      occupation: body.occupation || null,
-      phone: body.phone,
-      email: body.email || null,
-      emergency_contact_name: body.emergency_contact_name,
-      emergency_contact_phone: body.emergency_contact_phone,
-      current_medication: body.current_medication || null,
+    const patient = await new SupabasePatientRepository(session.supabase).create({
+      full_name: data.full_name!,
+      birth_date: data.birth_date ?? null,
+      occupation: data.occupation ?? null,
+      phone: data.phone!,
+      email: data.email ?? null,
+      emergency_contact_name: data.emergency_contact_name!,
+      emergency_contact_phone: data.emergency_contact_phone!,
+      current_medication: data.current_medication ?? null,
+      intake_notes: data.intake_notes ?? null,
       status: "activo",
-      intake_notes: body.intake_notes || null,
+      whatsapp_opt_in: data.whatsapp_opt_in ?? true,
     });
-    return NextResponse.json({ patient });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ patient }, { status: 201 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
 
 export async function GET() {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-
-  const repo = new SupabasePatientRepository(supabase);
+  const session = await requireUser();
+  if (!session) return unauthorized();
   try {
-    const patients = await repo.findAll();
+    const patients = await new SupabasePatientRepository(session.supabase).findAll();
     return NextResponse.json({ patients });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }

@@ -2,8 +2,11 @@ import PatientForm from "@/components/PatientForm";
 
 export default function NuevoPacientePage() {
   return (
-    <div className="space-y-6">
-      <h1 className="font-display text-3xl text-plum">Nuevo paciente</h1>
+    <div className="max-w-3xl space-y-6">
+      <div>
+        <h1 className="page-title">Nuevo paciente</h1>
+        <p className="page-subtitle">Los campos marcados con * son obligatorios.</p>
+      </div>
       <PatientForm />
     </div>
   );

@@ -1,28 +1,53 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { SupabaseAppointmentRepository } from "@/lib/repositories/AppointmentRepository";
 import SurveyForm from "@/components/SurveyForm";
+import PublicShell from "@/components/PublicShell";
+
+export const dynamic = "force-dynamic";
 
 export default async function EncuestaPage({ params }: { params: { appointmentId: string } }) {
   const admin = getSupabaseAdminClient();
-  const repo = new SupabaseAppointmentRepository(admin as any);
-  const appointment = await repo.findByToken(params.appointmentId);
+  const valid = /^[0-9a-f-]{36}$/i.test(params.appointmentId);
+  const appointment = valid ? await new SupabaseAppointmentRepository(admin as any).findByToken(params.appointmentId) : null;
+
+  let answered = false;
+  if (appointment) {
+    const { count } = await admin
+      .from("session_surveys")
+      .select("id", { count: "exact", head: true })
+      .eq("appointment_id", appointment.id);
+    answered = (count ?? 0) > 0;
+  }
+
+  if (!appointment) {
+    return (
+      <PublicShell title="Enlace no válido">
+        <p className="text-sm text-ink-soft">Este enlace de encuesta no es válido.</p>
+      </PublicShell>
+    );
+  }
+  if (answered) {
+    return (
+      <PublicShell title="Encuesta respondida">
+        <p className="text-sm text-ink-soft">Ya registramos tus respuestas. Gracias por tomarte el tiempo.</p>
+      </PublicShell>
+    );
+  }
+  if (appointment.status !== "completada") {
+    return (
+      <PublicShell title="Encuesta no disponible">
+        <p className="text-sm text-ink-soft">La encuesta se habilita cuando termina tu sesión.</p>
+      </PublicShell>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-mist p-6 flex items-center justify-center">
-      <div className="card p-8 max-w-xl w-full">
-        <div className="flex items-center gap-3 mb-6">
-          <span className="psi-mark w-9 h-9 text-lg">Ψ</span>
-          <span className="font-display text-plum">Consultorio Marina Velázquez</span>
-        </div>
-
-        {!appointment ? (
-          <p className="text-ink/70">
-            Este enlace de encuesta no es válido o ya expiró.
-          </p>
-        ) : (
-          <SurveyForm token={params.appointmentId} patientName={appointment.patients?.full_name || ""} />
-        )}
-      </div>
-    </main>
+    <PublicShell
+      wide
+      title="¿Cómo te fue hoy?"
+      subtitle="Son seis preguntas breves. Tus respuestas solo las ve tu psicóloga."
+    >
+      <SurveyForm token={params.appointmentId} patientName={appointment.patients?.full_name || ""} />
+    </PublicShell>
   );
 }

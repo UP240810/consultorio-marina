@@ -1,0 +1,13 @@
+stateDiagram-v2
+  direction LR
+  [*] --> agendada
+  agendada --> confirmada: paciente confirma (enlace o WhatsApp "SI")
+  agendada --> cancelada: "NO" o la psicóloga cancela
+  confirmada --> cancelada
+  agendada --> completada: ya empezó
+  confirmada --> completada: ya empezó (se envía encuesta e ingreso)
+  agendada --> no_asistio: ya empezó
+  confirmada --> no_asistio: ya empezó
+  cancelada --> agendada: reactivar (solo futuras)
+  completada --> [*]
+  no_asistio --> [*]

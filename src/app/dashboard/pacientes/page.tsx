@@ -1,52 +1,50 @@
 import Link from "next/link";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { SupabasePatientRepository } from "@/lib/repositories/PatientRepository";
+import PatientList, { type PatientRow } from "@/components/PatientList";
+import Icon from "@/components/Icon";
+
+export const dynamic = "force-dynamic";
 
 export default async function PacientesPage() {
   const supabase = getSupabaseServerClient();
-  const repo = new SupabasePatientRepository(supabase);
-  const patients = await repo.findAll();
+  const [patients, { data: upcoming }] = await Promise.all([
+    new SupabasePatientRepository(supabase).findAll(),
+    supabase
+      .from("appointments")
+      .select("patient_id, scheduled_at")
+      .in("status", ["agendada", "confirmada"])
+      .gte("scheduled_at", new Date().toISOString())
+      .order("scheduled_at", { ascending: true }),
+  ]);
+
+  const next = new Map<string, string>();
+  for (const a of upcoming ?? []) if (!next.has(a.patient_id)) next.set(a.patient_id, a.scheduled_at);
+
+  const rows: PatientRow[] = patients.map((p) => ({
+    id: p.id,
+    full_name: p.full_name,
+    phone: p.phone,
+    occupation: p.occupation,
+    status: p.status,
+    next_appointment: next.get(p.id) ?? null,
+  }));
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl text-plum">Pacientes</h1>
-          <p className="text-ink/60">{patients.length} pacientes registrados</p>
+          <h1 className="page-title">Pacientes</h1>
+          <p className="page-subtitle">
+            {patients.filter((p) => p.status === "activo").length} activos de {patients.length} registrados
+          </p>
         </div>
         <Link href="/dashboard/pacientes/nuevo" className="btn-primary">
-          + Nuevo paciente
+          <Icon name="plus" size={16} />
+          Nuevo paciente
         </Link>
       </header>
-
-      <div className="card divide-y divide-lilac/15">
-        {patients.length === 0 && (
-          <p className="p-6 text-ink/50 text-sm">Aún no hay pacientes registrados.</p>
-        )}
-        {patients.map((p) => (
-          <Link
-            key={p.id}
-            href={`/dashboard/pacientes/${p.id}`}
-            className="flex items-center justify-between p-4 hover:bg-mist transition-colors"
-          >
-            <div>
-              <p className="font-medium">{p.full_name}</p>
-              <p className="text-sm text-ink/50">{p.occupation || "Ocupación no registrada"}</p>
-            </div>
-            <span
-              className={`text-xs px-2 py-1 rounded-full ${
-                p.status === "activo"
-                  ? "bg-ok/10 text-ok"
-                  : p.status === "de_alta"
-                  ? "bg-plum/10 text-plum"
-                  : "bg-risk/10 text-risk"
-              }`}
-            >
-              {p.status === "activo" ? "Activo" : p.status === "de_alta" ? "De alta" : "Pausado"}
-            </span>
-          </Link>
-        ))}
-      </div>
+      <PatientList patients={rows} />
     </div>
   );
 }

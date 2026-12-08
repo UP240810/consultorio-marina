@@ -1,17 +1,18 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { DocumentRequest, DocumentType } from "@/types";
+import { CLINIC } from "@/lib/clinic";
+import { todayInClinic } from "@/lib/utils/timezone";
 
-const PURPLE = rgb(0.30, 0.11, 0.58); // #4C1D95
-const LILAC = rgb(0.545, 0.361, 0.965); // #8B5CF6
-const INK = rgb(0.18, 0.16, 0.24);
-const GREY = rgb(0.45, 0.45, 0.5);
+const PRIMARY = rgb(0.384, 0.267, 0.541);
+const INK = rgb(0.141, 0.122, 0.169);
+const GREY = rgb(0.42, 0.447, 0.431);
 
 const DOCTOR = {
-  name: "Psic. Marina Velázquez Tristán",
-  specialty: "Psicología Cognitivo-Conductual  |  Terapia Gestalt",
-  professionalLicense: "13619201",
-  mastersLicense: "9718535",
-  city: "Calvillo, Aguascalientes",
+  name: CLINIC.doctorName,
+  specialty: CLINIC.specialty.replace(" · ", "  |  "),
+  professionalLicense: CLINIC.professionalLicense,
+  mastersLicense: CLINIC.mastersLicense,
+  city: CLINIC.city,
 };
 
 function formatDateEs(iso: string): string {
@@ -53,30 +54,23 @@ function wrapText(text: string, font: any, size: number, maxWidth: number): stri
   return lines;
 }
 
-/**
- * HERENCIA + ABSTRACCIÓN: clase base abstracta. Implementa el algoritmo común
- * (membrete, título, firma, pie) en `render()` — patrón Template Method — y
- * obliga a cada subclase a definir su `title` y su `buildBody()`.
- */
 export abstract class DocumentTemplate {
   protected abstract readonly title: string;
   protected abstract buildBody(req: DocumentRequest): string[];
 
   async render(req: DocumentRequest): Promise<Uint8Array> {
     const pdfDoc = await PDFDocument.create();
-    const page = pdfDoc.addPage([612, 792]); // carta
+    const page = pdfDoc.addPage([612, 792]);
     const { width, height } = page.getSize();
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const bold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
     const boldItalic = await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique);
-    // Helvetica no tiene la letra griega Ψ (símbolo de la psicología): se usa la fuente Symbol.
     const symbol = await pdfDoc.embedFont(StandardFonts.Symbol);
   
     const marginX = 64;
     let y = height - 60;
   
-    // --- Membrete ---
-    page.drawCircle({ x: marginX + 20, y: y - 12, size: 22, color: LILAC });
+    page.drawCircle({ x: marginX + 20, y: y - 12, size: 22, color: PRIMARY });
     page.drawText("\u03A8", {
       x: marginX + 12,
       y: y - 21,
@@ -89,7 +83,7 @@ export abstract class DocumentTemplate {
       y: y - 8,
       size: 14,
       font: bold,
-      color: PURPLE,
+      color: PRIMARY,
     });
     page.drawText(DOCTOR.specialty, {
       x: marginX + 56,
@@ -108,10 +102,9 @@ export abstract class DocumentTemplate {
       start: { x: marginX, y },
       end: { x: width - marginX, y },
       thickness: 1.5,
-      color: PURPLE,
+      color: PRIMARY,
     });
   
-    // --- Título ---
     y -= 40;
     const title = this.title;
     const titleSize = 16;
@@ -121,7 +114,7 @@ export abstract class DocumentTemplate {
       y,
       size: titleSize,
       font: bold,
-      color: PURPLE,
+      color: PRIMARY,
     });
   
     y -= 20;
@@ -129,7 +122,6 @@ export abstract class DocumentTemplate {
     const subWidth = font.widthOfTextAtSize(sub, 10);
     page.drawText(sub, { x: (width - subWidth) / 2, y, size: 10, font, color: GREY });
   
-    // --- Cuerpo ---
     y -= 40;
     const bodySize = 11;
     const maxWidth = width - marginX * 2;
@@ -142,13 +134,12 @@ export abstract class DocumentTemplate {
       y -= bodySize * 0.8;
     }
   
-    // --- Cierre y firma ---
     y -= 30;
     page.drawText("Atentamente", { x: marginX, y, size: 11, font: bold, color: INK });
   
     y -= 20;
     const cityLine = `${req.issued_at_city || DOCTOR.city}, a ${formatDateEs(
-      new Date().toISOString().slice(0, 10)
+      todayInClinic()
     )}.`;
     const cityWidth = font.widthOfTextAtSize(cityLine, 10.5);
     page.drawText(cityLine, {
@@ -159,7 +150,6 @@ export abstract class DocumentTemplate {
       color: INK,
     });
   
-    // Línea y datos de firma
     const signY = 150;
     page.drawLine({
       start: { x: width / 2 - 110, y: signY },
@@ -173,7 +163,7 @@ export abstract class DocumentTemplate {
       y: signY - 16,
       size: 11,
       font: bold,
-      color: PURPLE,
+      color: PRIMARY,
     });
     const specW = font.widthOfTextAtSize(DOCTOR.specialty, 9);
     page.drawText(DOCTOR.specialty, {
@@ -193,7 +183,6 @@ export abstract class DocumentTemplate {
       color: GREY,
     });
   
-    // --- Pie de página ---
     const footer1 = "Documento de carácter confidencial. Válido únicamente para los fines señalados.";
     const footer1W = boldItalic.widthOfTextAtSize(footer1, 8.5);
     page.drawText(footer1, {
@@ -210,13 +199,12 @@ export abstract class DocumentTemplate {
       start: { x: marginX, y: 72 },
       end: { x: width - marginX, y: 72 },
       thickness: 0.5,
-      color: rgb(0.85, 0.83, 0.92),
+      color: rgb(0.906, 0.886, 0.89),
     });
     return pdfDoc.save();
   }
 }
 
-/** POLIMORFISMO: cada subclase redefine el cuerpo del mismo método abstracto. */
 export class JustificanteTemplate extends DocumentTemplate {
   protected readonly title = "JUSTIFICANTE DE ATENCIÓN PSICOLÓGICA";
 
@@ -261,7 +249,6 @@ export class PermisoEscolarTemplate extends DocumentTemplate {
   }
 }
 
-/** Factory Method: decide qué subclase concreta instanciar según el tipo. */
 export class DocumentTemplateFactory {
   static create(type: DocumentType): DocumentTemplate {
     switch (type) {
@@ -275,7 +262,6 @@ export class DocumentTemplateFactory {
   }
 }
 
-/** Atajo usado por la API: la ruta no conoce ninguna clase concreta. */
 export async function generateDocumentPdf(req: DocumentRequest): Promise<Uint8Array> {
   return DocumentTemplateFactory.create(req.document_type).render(req);
 }

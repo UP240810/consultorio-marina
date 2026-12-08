@@ -59,17 +59,15 @@ export default function LoginPage() {
     if (m.includes("rate limit") || m.includes("too many requests")) {
       return "Demasiados intentos seguidos. Espera unos minutos antes de volver a intentar.";
     }
-    // Fallback: mostramos el mensaje real de Supabase para poder diagnosticar
-    // en vez de un genérico que oculta la causa.
     return `No se pudo iniciar sesión (${message}).`;
   }
 
   return (
-    <main className="min-h-screen grid md:grid-cols-2">
-      <section className="hidden md:flex flex-col justify-between bg-plum text-white p-12 relative overflow-hidden">
+    <main className="login-legacy min-h-screen grid md:grid-cols-2">
+      <section className="hidden md:flex flex-col justify-between bg-[#4C1D95] text-white p-12 relative overflow-hidden">
         <PsiWatermark />
         <div className="flex items-center gap-3 relative">
-          <span className="psi-mark w-10 h-10 text-xl">Ψ</span>
+          <span className="login-psi-mark w-10 h-10 text-xl">Ψ</span>
           <span className="font-display text-lg">Consultorio Marina Velázquez</span>
         </div>
         <motion.blockquote
@@ -89,14 +87,14 @@ export default function LoginPage() {
           className="w-full max-w-sm space-y-5"
         >
           <div className="md:hidden flex items-center gap-3 mb-4">
-            <span className="psi-mark w-9 h-9 text-lg">Ψ</span>
-            <span className="font-display text-lg text-plum">Consultorio</span>
+            <span className="login-psi-mark w-9 h-9 text-lg">Ψ</span>
+            <span className="font-display text-lg text-[#4C1D95]">Consultorio</span>
           </div>
           <div>
-            <h1 className="font-display text-2xl text-plum">
+            <h1 className="font-display text-2xl text-[#4C1D95]">
               {mode === "login" ? "Iniciar sesión" : "Recuperar contraseña"}
             </h1>
-            <p className="text-sm text-ink/60 mt-1">
+            <p className="text-sm text-[#2E1065]/60 mt-1">
               {mode === "login"
                 ? "Acceso exclusivo para la psicóloga."
                 : "Te enviaremos un enlace para elegir una contraseña nueva."}
@@ -106,7 +104,7 @@ export default function LoginPage() {
           {mode === "recover" ? (
             recoverSent ? (
               <div className="space-y-4">
-                <p className="text-sm text-ok">
+                <p className="text-sm text-[#15803D]">
                   ✓ Revisa <strong>{email}</strong>: te enviamos un enlace para crear una
                   contraseña nueva. Si no lo ves, revisa spam.
                 </p>
@@ -116,7 +114,7 @@ export default function LoginPage() {
                     setMode("login");
                     setRecoverSent(false);
                   }}
-                  className="btn-secondary w-full"
+                  className="login-btn-secondary w-full"
                 >
                   Volver a iniciar sesión
                 </button>
@@ -124,25 +122,25 @@ export default function LoginPage() {
             ) : (
               <form onSubmit={handleRecoverSubmit} className="space-y-4">
                 <div>
-                  <label className="field-label" htmlFor="recover-email">Correo</label>
+                  <label className="login-label" htmlFor="recover-email">Correo</label>
                   <input
                     id="recover-email"
                     type="email"
                     required
-                    className="input-field"
+                    className="login-input"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="marina@tuconsultorio.com"
                   />
                 </div>
-                {error && <p className="text-sm text-risk">{error}</p>}
-                <button type="submit" disabled={loading} className="btn-primary w-full">
+                {error && <p className="text-sm text-[#B45309]">{error}</p>}
+                <button type="submit" disabled={loading} className="login-btn-primary w-full">
                   {loading ? "Enviando…" : "Enviar enlace de recuperación"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode("login")}
-                  className="text-sm text-violet hover:underline block mx-auto"
+                  className="text-sm text-[#6D28D9] hover:underline block mx-auto"
                 >
                   Volver a iniciar sesión
                 </button>
@@ -151,12 +149,12 @@ export default function LoginPage() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="field-label" htmlFor="email">Correo</label>
+                <label className="login-label" htmlFor="email">Correo</label>
                 <input
                   id="email"
                   type="email"
                   required
-                  className="input-field"
+                  className="login-input"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="marina@tuconsultorio.com"
@@ -164,21 +162,21 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="field-label" htmlFor="password">Contraseña</label>
+                <label className="login-label" htmlFor="password">Contraseña</label>
                 <input
                   id="password"
                   type="password"
                   required
-                  className="input-field"
+                  className="login-input"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                 />
               </div>
 
-              {error && <p className="text-sm text-risk">{error}</p>}
+              {error && <p className="text-sm text-[#B45309]">{error}</p>}
 
-              <button type="submit" disabled={loading} className="btn-primary w-full">
+              <button type="submit" disabled={loading} className="login-btn-primary w-full">
                 {loading ? "Entrando…" : "Entrar"}
               </button>
 
@@ -188,14 +186,14 @@ export default function LoginPage() {
                   setMode("recover");
                   setError(null);
                 }}
-                className="text-sm text-violet hover:underline block mx-auto"
+                className="text-sm text-[#6D28D9] hover:underline block mx-auto"
               >
                 ¿Olvidaste tu contraseña?
               </button>
             </form>
           )}
 
-          <p className="md:hidden text-sm text-ink/60 italic pt-4 border-t border-lilac/20">
+          <p className="md:hidden text-sm text-[#2E1065]/60 italic pt-4 border-t border-[#8B5CF6]/20">
             “{quote}”
           </p>
         </motion.div>
@@ -204,7 +202,6 @@ export default function LoginPage() {
   );
 }
 
-/** Marca de agua discreta con el símbolo Ψ, para que el panel no sea un bloque de color plano. */
 function PsiWatermark() {
   return (
     <svg

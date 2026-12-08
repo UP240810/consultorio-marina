@@ -1,3 +1,4 @@
+import { addMonths, rangeUtc, startOfMonth, todayInClinic } from "@/lib/utils/timezone";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface MonthSummary {
@@ -9,11 +10,11 @@ export interface MonthSummary {
   appointmentsNoShow: number;
 }
 
-/** Agrupa consultas de estadísticas para no repetirlas en cada página. */
 export class StatisticsService {
   constructor(private readonly db: SupabaseClient) {}
 
   async monthSummary(monthStartISO: string, monthEndISO: string): Promise<MonthSummary> {
+    const apptRange = rangeUtc(monthStartISO, monthEndISO);
     const [{ data: finance }, { data: appts }] = await Promise.all([
       this.db
         .from("finance_entries")
@@ -23,8 +24,8 @@ export class StatisticsService {
       this.db
         .from("appointments")
         .select("status")
-        .gte("scheduled_at", monthStartISO)
-        .lte("scheduled_at", monthEndISO),
+        .gte("scheduled_at", apptRange.start)
+        .lt("scheduled_at", apptRange.end),
     ]);
 
     const income = (finance || [])
@@ -45,17 +46,16 @@ export class StatisticsService {
   }
 
   async incomeVsExpenseByMonth(monthsBack = 6) {
-    const now = new Date();
-    const from = new Date(now.getFullYear(), now.getMonth() - (monthsBack - 1), 1);
+    const thisMonth = startOfMonth(todayInClinic());
+    const from = addMonths(thisMonth, -(monthsBack - 1));
     const { data } = await this.db
       .from("finance_entries")
       .select("kind, amount, entry_date")
-      .gte("entry_date", from.toISOString().slice(0, 10));
+      .gte("entry_date", from);
 
     const buckets = new Map<string, { ingreso: number; gasto: number }>();
     for (let i = 0; i < monthsBack; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - (monthsBack - 1 - i), 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const key = addMonths(from, i).slice(0, 7);
       buckets.set(key, { ingreso: 0, gasto: 0 });
     }
     for (const row of data || []) {

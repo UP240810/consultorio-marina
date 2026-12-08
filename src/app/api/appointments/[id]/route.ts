@@ -1,53 +1,50 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { SupabaseAppointmentRepository } from "@/lib/repositories/AppointmentRepository";
+import { AppointmentService } from "@/lib/appointments/AppointmentService";
+import { errorResponse, readJson, requireUser, unauthorized } from "@/lib/http";
 import type { AppointmentStatus } from "@/types";
 
 const VALID: AppointmentStatus[] = ["agendada", "confirmada", "cancelada", "completada", "no_asistio"];
 
-async function authed() {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  return user ? supabase : null;
-}
-
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const supabase = await authed();
-  if (!supabase) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const session = await requireUser();
+  if (!session) return unauthorized();
   try {
-    const appointment = await new SupabaseAppointmentRepository(supabase).findById(params.id);
+    const appointment = await new SupabaseAppointmentRepository(session.supabase).findById(params.id);
     if (!appointment) return NextResponse.json({ error: "No encontrada" }, { status: 404 });
     return NextResponse.json({ appointment });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
 
-/** Modificación: cambia el estatus de la cita (cancelar, marcar no asistió, etc.). */
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
-  const supabase = await authed();
-  if (!supabase) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  const { status } = await request.json();
-  if (!VALID.includes(status)) {
-    return NextResponse.json({ error: "Estatus no válido" }, { status: 400 });
-  }
+  const session = await requireUser();
+  if (!session) return unauthorized();
+  const body = await readJson<{ status?: AppointmentStatus; date?: string; time?: string }>(request);
+  const service = new AppointmentService(session.supabase);
   try {
-    const appointment = await new SupabaseAppointmentRepository(supabase).updateStatus(params.id, status);
+    if (body.date && body.time) {
+      const appointment = await service.reschedule(params.id, body.date, body.time);
+      return NextResponse.json({ appointment });
+    }
+    if (!body.status || !VALID.includes(body.status)) {
+      return NextResponse.json({ error: "Estatus no válido" }, { status: 400 });
+    }
+    const appointment = await service.changeStatus(params.id, body.status);
     return NextResponse.json({ appointment });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }
 
 export async function DELETE(_req: Request, { params }: { params: { id: string } }) {
-  const supabase = await authed();
-  if (!supabase) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const session = await requireUser();
+  if (!session) return unauthorized();
   try {
-    await new SupabaseAppointmentRepository(supabase).delete(params.id);
+    await new SupabaseAppointmentRepository(session.supabase).delete(params.id);
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }

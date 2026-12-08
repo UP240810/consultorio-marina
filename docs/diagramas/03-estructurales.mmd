@@ -1,0 +1,47 @@
+classDiagram
+  direction LR
+  class WhatsAppProvider {
+    <<interface · Target>>
+    +sendText(to, text)
+    +sendTemplate(to, template, fallback)
+  }
+  class MetaCloudAdapter {
+    <<Adapter>>
+    -token
+    -phoneNumberId
+    POST graph.facebook.com/.../messages
+  }
+  class TwilioAdapter {
+    <<Adapter>>
+    -accountSid
+    -authToken
+    POST api.twilio.com/.../Messages.json
+  }
+  WhatsAppProvider <|.. MetaCloudAdapter
+  WhatsAppProvider <|.. TwilioAdapter
+  class NotificationChannel {
+    <<interface>>
+    +canReach(recipient)
+    +send(recipient, content)
+  }
+  class LoggedChannel {
+    <<Decorator>>
+    -inner NotificationChannel
+    -log MessageLog
+  }
+  NotificationChannel <|.. LoggedChannel
+  LoggedChannel o-- NotificationChannel : envuelve
+  class AppointmentService {
+    <<Facade>>
+    +schedule(input)
+    +reschedule(id, fecha, hora)
+    +complete(id)
+    +sendReminder(id, canal)
+    +confirmByToken(token)
+    +handleWhatsAppReply(msg)
+  }
+  AppointmentService --> AppointmentRepository
+  AppointmentService --> PatientRepository
+  AppointmentService --> ScheduleBlockRepository
+  AppointmentService --> NotificationService
+  AppointmentService --> AppointmentState

@@ -1,14 +1,12 @@
--- =====================================================================
--- Consultorio Marina Velázquez Tristán · esquema de base de datos
--- Motor: PostgreSQL (Supabase)
--- Ver diagrams/database-diagram.puml para el diagrama entidad-relación
--- =====================================================================
-
 create extension if not exists "pgcrypto";
+create extension if not exists btree_gist;
 
--- ---------------------------------------------------------------------
--- profiles: extiende auth.users para la(s) psicóloga(s) con acceso
--- ---------------------------------------------------------------------
+create or replace function appointment_range(starts_at timestamptz, minutes int)
+returns tstzrange
+language sql
+immutable
+as $$ select tstzrange(starts_at, starts_at + make_interval(mins => minutes), '[)') $$;
+
 create table if not exists profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   full_name text not null default 'Marina Velázquez Tristán',
@@ -18,9 +16,6 @@ create table if not exists profiles (
   created_at timestamptz not null default now()
 );
 
--- ---------------------------------------------------------------------
--- patients
--- ---------------------------------------------------------------------
 create table if not exists patients (
   id uuid primary key default gen_random_uuid(),
   doctor_id uuid not null references auth.users (id) default auth.uid(),
@@ -34,15 +29,15 @@ create table if not exists patients (
   current_medication text,
   status text not null default 'activo' check (status in ('activo', 'de_alta', 'pausado')),
   intake_notes text,
+  whatsapp_opt_in boolean not null default true,
+  phone_digits text generated always as (regexp_replace(phone, '\D', '', 'g')) stored,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create index if not exists idx_patients_doctor on patients (doctor_id);
+create index if not exists idx_patients_phone_digits on patients (phone_digits);
 
--- ---------------------------------------------------------------------
--- appointments
--- ---------------------------------------------------------------------
 create table if not exists appointments (
   id uuid primary key default gen_random_uuid(),
   doctor_id uuid not null references auth.users (id) default auth.uid(),
@@ -59,7 +54,12 @@ create table if not exists appointments (
   constraint chk_business_hours check (
     extract(hour from scheduled_at at time zone 'America/Mexico_City') >= 8
     and extract(hour from scheduled_at at time zone 'America/Mexico_City') < 20
-  )
+  ),
+  constraint chk_duration_range check (duration_minutes between 10 and 240),
+  constraint no_overlapping_appointments exclude using gist (
+    doctor_id with =,
+    appointment_range(scheduled_at, duration_minutes) with &&
+  ) where (status <> 'cancelada')
 );
 
 create index if not exists idx_appointments_doctor on appointments (doctor_id);
@@ -67,9 +67,6 @@ create index if not exists idx_appointments_patient on appointments (patient_id)
 create index if not exists idx_appointments_date on appointments (scheduled_at);
 create unique index if not exists idx_appointments_token on appointments (confirm_token);
 
--- ---------------------------------------------------------------------
--- session_notes: notas clínicas de cada sesión
--- ---------------------------------------------------------------------
 create table if not exists session_notes (
   id uuid primary key default gen_random_uuid(),
   appointment_id uuid references appointments (id) on delete set null,
@@ -81,9 +78,6 @@ create table if not exists session_notes (
 
 create index if not exists idx_notes_patient on session_notes (patient_id);
 
--- ---------------------------------------------------------------------
--- session_surveys: encuesta breve al terminar cada cita
--- ---------------------------------------------------------------------
 create table if not exists session_surveys (
   id uuid primary key default gen_random_uuid(),
   appointment_id uuid not null references appointments (id) on delete cascade,
@@ -94,15 +88,17 @@ create table if not exists session_surveys (
   risk_factor boolean not null default false,
   risk_factor_detail text,
   emergency_contact_notified boolean not null default false,
+  reviewed_at timestamptz,
   created_at timestamptz not null default now()
 );
 
 create index if not exists idx_surveys_patient on session_surveys (patient_id);
+create unique index if not exists idx_surveys_one_per_appointment on session_surveys (appointment_id);
+create index if not exists idx_surveys_pending_risk
+  on session_surveys (doctor_id, created_at desc)
+  where risk_factor = true and reviewed_at is null;
 create index if not exists idx_surveys_risk on session_surveys (risk_factor) where risk_factor = true;
 
--- ---------------------------------------------------------------------
--- finance_entries: ingresos y gastos del consultorio
--- ---------------------------------------------------------------------
 create table if not exists finance_entries (
   id uuid primary key default gen_random_uuid(),
   doctor_id uuid not null references auth.users (id) default auth.uid(),
@@ -115,10 +111,10 @@ create table if not exists finance_entries (
 );
 
 create index if not exists idx_finance_doctor_date on finance_entries (doctor_id, entry_date);
+create unique index if not exists idx_finance_one_income_per_appointment
+  on finance_entries (appointment_id)
+  where kind = 'ingreso' and appointment_id is not null;
 
--- ---------------------------------------------------------------------
--- issued_documents: PDFs generados (justificantes, constancias, permisos)
--- ---------------------------------------------------------------------
 create table if not exists issued_documents (
   id uuid primary key default gen_random_uuid(),
   doctor_id uuid not null references auth.users (id) default auth.uid(),
@@ -135,21 +131,29 @@ create table if not exists issued_documents (
 
 create index if not exists idx_documents_patient on issued_documents (patient_id);
 
--- ---------------------------------------------------------------------
--- reminder_logs: bitácora de recordatorios enviados por el cron diario
--- ---------------------------------------------------------------------
 create table if not exists reminder_logs (
   id uuid primary key default gen_random_uuid(),
   appointment_id uuid not null references appointments (id) on delete cascade,
-  channel text not null default 'email' check (channel in ('email', 'sms', 'whatsapp')),
-  status text not null check (status in ('enviado', 'fallido')),
+  channel text not null default 'email'
+    constraint reminder_logs_channel_check check (channel in ('email', 'sms', 'whatsapp', 'whatsapp_manual')),
+  status text not null
+    constraint reminder_logs_status_check check (status in ('enviado', 'fallido', 'recibido')),
   detail text,
   sent_at timestamptz not null default now()
 );
 
--- =====================================================================
--- Row Level Security: cada psicóloga solo ve sus propios datos
--- =====================================================================
+create table if not exists schedule_blocks (
+  id uuid primary key default gen_random_uuid(),
+  doctor_id uuid not null references auth.users (id) default auth.uid(),
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  reason text,
+  created_at timestamptz not null default now(),
+  constraint chk_block_range check (ends_at > starts_at)
+);
+
+create index if not exists idx_blocks_doctor_range on schedule_blocks (doctor_id, starts_at, ends_at);
+
 alter table profiles enable row level security;
 alter table patients enable row level security;
 alter table appointments enable row level security;
@@ -158,6 +162,7 @@ alter table session_surveys enable row level security;
 alter table finance_entries enable row level security;
 alter table issued_documents enable row level security;
 alter table reminder_logs enable row level security;
+alter table schedule_blocks enable row level security;
 
 create policy "profiles: dueña ve su perfil" on profiles
   for select using (auth.uid() = id);
@@ -182,6 +187,17 @@ create policy "finance_entries: solo la doctora dueña" on finance_entries
 create policy "issued_documents: solo la doctora dueña" on issued_documents
   for all using (auth.uid() = doctor_id) with check (auth.uid() = doctor_id);
 
+create policy "schedule_blocks: solo la doctora dueña" on schedule_blocks
+  for all using (auth.uid() = doctor_id) with check (auth.uid() = doctor_id);
+
+create policy "reminder_logs: insertar via cita propia" on reminder_logs
+  for insert with check (
+    exists (
+      select 1 from appointments a
+      where a.id = reminder_logs.appointment_id and a.doctor_id = auth.uid()
+    )
+  );
+
 create policy "reminder_logs: solo via appointment de la doctora" on reminder_logs
   for select using (
     exists (
@@ -189,10 +205,3 @@ create policy "reminder_logs: solo via appointment de la doctora" on reminder_lo
       where a.id = reminder_logs.appointment_id and a.doctor_id = auth.uid()
     )
   );
-
--- Nota: las rutas públicas de confirmación de cita (/confirmar/[token]) y de
--- encuesta post-sesión (/encuesta/[appointmentId]) NO usan el cliente anónimo
--- de Supabase contra estas tablas; pasan siempre por API routes del servidor
--- que usan la Service Role Key, validan el token/UUID y solo exponen los
--- campos estrictamente necesarios. Así el paciente nunca necesita una cuenta
--- ni RLS pública, y la base de datos permanece cerrada por defecto.

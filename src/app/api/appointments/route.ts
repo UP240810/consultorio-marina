@@ -1,39 +1,54 @@
 import { NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { SupabaseAppointmentRepository } from "@/lib/repositories/AppointmentRepository";
-import { CLINIC_OPEN_HOUR, CLINIC_CLOSE_HOUR } from "@/lib/utils/schedule";
+import { AppointmentService } from "@/lib/appointments/AppointmentService";
+import { errorResponse, readJson, requireUser, unauthorized } from "@/lib/http";
+import { isValidDateStr, rangeUtc } from "@/lib/utils/timezone";
+
+export async function GET(request: Request) {
+  const session = await requireUser();
+  if (!session) return unauthorized();
+
+  const url = new URL(request.url);
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to") || from;
+  if (!isValidDateStr(from) || !isValidDateStr(to)) {
+    return NextResponse.json({ error: "Parámetros from/to inválidos (AAAA-MM-DD)" }, { status: 400 });
+  }
+  try {
+    const { start, end } = rangeUtc(from, to);
+    const appointments = await new SupabaseAppointmentRepository(session.supabase).findByDateRange(start, end);
+    return NextResponse.json({ appointments });
+  } catch (err) {
+    return errorResponse(err);
+  }
+}
 
 export async function POST(request: Request) {
-  const supabase = getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const session = await requireUser();
+  if (!session) return unauthorized();
 
-  const body = await request.json();
-  const { patient_id, date, time, duration_minutes, price } = body;
-  if (!patient_id || !date || !time) {
+  const body = await readJson<{
+    patient_id?: string;
+    date?: string;
+    time?: string;
+    duration_minutes?: number;
+    price?: number;
+    repeat_weeks?: number;
+  }>(request);
+  if (!body.patient_id || !body.date || !body.time) {
     return NextResponse.json({ error: "Faltan datos de la cita" }, { status: 400 });
   }
-
-  const hour = Number(time.split(":")[0]);
-  if (hour < CLINIC_OPEN_HOUR || hour >= CLINIC_CLOSE_HOUR) {
-    return NextResponse.json(
-      { error: "El horario de atención es de 8:00 a.m. a 8:00 p.m." },
-      { status: 400 }
-    );
-  }
-
-  const repo = new SupabaseAppointmentRepository(supabase);
   try {
-    const appointment = await repo.create({
-      patient_id,
-      scheduled_at: `${date}T${time}:00`,
-      duration_minutes: duration_minutes || 50,
-      price: price || 0,
+    const result = await new AppointmentService(session.supabase).schedule({
+      patientId: body.patient_id,
+      date: body.date,
+      time: body.time,
+      durationMinutes: Number(body.duration_minutes) || undefined,
+      price: Number(body.price) || 0,
+      repeatWeeks: Number(body.repeat_weeks) || 1,
     });
-    return NextResponse.json({ appointment });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json(result, { status: 201 });
+  } catch (err) {
+    return errorResponse(err);
   }
 }

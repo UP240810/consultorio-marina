@@ -1,153 +1,131 @@
 "use client";
 
 import { useState } from "react";
-import type { Patient } from "@/types";
+import { useRouter } from "next/navigation";
+import type { DocumentType, Patient } from "@/types";
+import { todayInClinic } from "@/lib/utils/timezone";
+import { useToast } from "@/components/Toast";
 
-const TYPE_LABELS: Record<string, string> = {
-  justificante: "Justificante de atención psicológica",
-  constancia: "Constancia de asistencia a terapia",
-  permiso_escolar: "Permiso / justificación escolar",
-};
+const TYPES: Array<{ id: DocumentType; label: string; description: string }> = [
+  { id: "justificante", label: "Justificante", description: "Justifica inasistencias escolares o laborales." },
+  { id: "constancia", label: "Constancia", description: "Hace constar la asistencia regular a terapia." },
+  { id: "permiso_escolar", label: "Permiso escolar", description: "Solicita a la escuela un permiso o justificación." },
+];
 
-export default function DocumentForm({
-  patients,
-  defaultPatientId,
-}: {
-  patients: Patient[];
-  defaultPatientId?: string;
-}) {
+function ageFrom(birth: string | null): number | undefined {
+  if (!birth) return undefined;
+  const [y, m, d] = birth.split("-").map(Number);
+  const [ty, tm, td] = todayInClinic().split("-").map(Number);
+  return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0);
+}
+
+export default function DocumentForm({ patients, defaultPatientId }: { patients: Patient[]; defaultPatientId?: string }) {
+  const router = useRouter();
+  const toast = useToast();
   const [patientId, setPatientId] = useState(defaultPatientId || "");
-  const [documentType, setDocumentType] = useState<"justificante" | "constancia" | "permiso_escolar">(
-    "justificante"
-  );
-  const [periodStart, setPeriodStart] = useState("");
+  const [type, setType] = useState<DocumentType>("justificante");
+  const [periodStart, setPeriodStart] = useState(todayInClinic());
   const [periodEnd, setPeriodEnd] = useState("");
-  const [diagnosisText, setDiagnosisText] = useState("");
-  const [customReason, setCustomReason] = useState("");
+  const [diagnosis, setDiagnosis] = useState("");
+  const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedPatient = patients.find((p) => p.id === patientId);
-  const age = selectedPatient?.birth_date
-    ? Math.floor(
-        (Date.now() - new Date(selectedPatient.birth_date).getTime()) /
-          (1000 * 60 * 60 * 24 * 365.25)
-      )
-    : undefined;
+  const patient = patients.find((p) => p.id === patientId);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!selectedPatient || !periodStart) {
-      setError("Selecciona un paciente y la fecha o periodo.");
-      return;
-    }
+    if (!patient || !periodStart) return setError("Selecciona un paciente y la fecha.");
+    if (periodEnd && periodEnd < periodStart) return setError("La fecha final no puede ser anterior a la inicial.");
     setLoading(true);
     const res = await fetch("/api/pdf/justificante", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        patient_id: selectedPatient.id,
-        patient_name: selectedPatient.full_name,
-        patient_age: age,
-        document_type: documentType,
+        patient_id: patient.id,
+        patient_name: patient.full_name,
+        patient_age: ageFrom(patient.birth_date),
+        document_type: type,
         period_start: periodStart,
         period_end: periodEnd || periodStart,
-        diagnosis_text: diagnosisText || undefined,
-        custom_reason: customReason || undefined,
+        diagnosis_text: diagnosis || undefined,
+        custom_reason: note || undefined,
       }),
     });
     setLoading(false);
-    if (!res.ok) {
-      setError("No se pudo generar el documento.");
-      return;
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
+    if (!res.ok) return setError("No se pudo generar el documento.");
+    const url = URL.createObjectURL(await res.blob());
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${documentType}-${selectedPatient.full_name.replace(/\s+/g, "_")}.pdf`;
+    a.download = `${type}-${patient.full_name.normalize("NFD").replace(/[^\w\s-]/g, "").replace(/\s+/g, "_")}.pdf`;
     a.click();
     URL.revokeObjectURL(url);
+    toast("Documento generado", "success");
+    router.refresh();
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card p-6 space-y-4 max-w-xl">
-      <div>
-        <label className="field-label">Tipo de documento</label>
-        <select
-          className="input-field"
-          value={documentType}
-          onChange={(e) => setDocumentType(e.target.value as typeof documentType)}
-        >
-          {Object.entries(TYPE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+    <form onSubmit={handleSubmit} className="card divide-y divide-line">
+      <div className="px-5 py-5">
+        <span className="field-label">Tipo de documento</span>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {TYPES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setType(t.id)}
+              className={`rounded-md border px-3 py-2.5 text-left transition-colors ${
+                type === t.id ? "border-brand-500 bg-brand-50" : "border-line-strong hover:border-brand-300"
+              }`}
+            >
+              <span className={`block text-sm font-medium ${type === t.id ? "text-brand-700" : "text-ink"}`}>{t.label}</span>
+              <span className="mt-0.5 block text-xs text-ink-muted">{t.description}</span>
+            </button>
           ))}
-        </select>
-      </div>
-
-      <div>
-        <label className="field-label">Paciente</label>
-        <select className="input-field" value={patientId} onChange={(e) => setPatientId(e.target.value)} required>
-          <option value="">Selecciona un paciente</option>
-          {patients.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.full_name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="field-label">Desde</label>
-          <input
-            type="date"
-            className="input-field"
-            value={periodStart}
-            onChange={(e) => setPeriodStart(e.target.value)}
-            required
-          />
-        </div>
-        <div>
-          <label className="field-label">Hasta (opcional)</label>
-          <input
-            type="date"
-            className="input-field"
-            value={periodEnd}
-            onChange={(e) => setPeriodEnd(e.target.value)}
-          />
         </div>
       </div>
 
-      {documentType === "constancia" && (
-        <div>
-          <label className="field-label">Diagnóstico / motivo (opcional)</label>
-          <input
-            className="input-field"
-            value={diagnosisText}
-            onChange={(e) => setDiagnosisText(e.target.value)}
-          />
-        </div>
-      )}
-
-      <div>
-        <label className="field-label">Nota adicional (opcional)</label>
-        <textarea
-          className="input-field"
-          rows={2}
-          value={customReason}
-          onChange={(e) => setCustomReason(e.target.value)}
-        />
+      <div className="grid gap-4 px-5 py-5 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
+          <span className="field-label">Paciente</span>
+          <select className="input-field" value={patientId} onChange={(e) => setPatientId(e.target.value)} required>
+            <option value="">Selecciona un paciente</option>
+            {patients.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.full_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="field-label">Desde</span>
+          <input type="date" className="input-field" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} required />
+        </label>
+        <label className="block">
+          <span className="field-label">Hasta</span>
+          <input type="date" className="input-field" min={periodStart} value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
+          <span className="field-hint block">Déjalo vacío si es un solo día.</span>
+        </label>
+        {type === "constancia" && (
+          <label className="block sm:col-span-2">
+            <span className="field-label">Motivo de atención</span>
+            <input className="input-field" value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} />
+            <span className="field-hint block">Aparece en el documento. Incluye solo lo que el paciente autorizó compartir.</span>
+          </label>
+        )}
+        <label className="block sm:col-span-2">
+          <span className="field-label">Nota adicional</span>
+          <textarea className="input-field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
       </div>
 
-      {error && <p className="text-sm text-risk">{error}</p>}
-
-      <button type="submit" disabled={loading} className="btn-primary">
-        {loading ? "Generando…" : "Generar PDF"}
-      </button>
+      <div className="flex items-center justify-between gap-3 bg-paper/50 px-5 py-3">
+        <p className="text-sm text-risk">{error}</p>
+        <button type="submit" disabled={loading} className="btn-primary">
+          {loading ? "Generando…" : "Descargar PDF"}
+        </button>
+      </div>
     </form>
   );
 }

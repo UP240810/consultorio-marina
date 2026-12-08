@@ -1,0 +1,55 @@
+erDiagram
+  auth_users ||--o| profiles : perfil
+  auth_users ||--o{ patients : atiende
+  patients ||--o{ appointments : tiene
+  patients ||--o{ session_notes : acumula
+  patients ||--o{ session_surveys : responde
+  patients ||--o{ issued_documents : recibe
+  appointments |o--o{ session_notes : genera
+  appointments ||--o| session_surveys : genera
+  appointments ||--o{ reminder_logs : notifica
+  appointments |o--o| finance_entries : produce
+  auth_users ||--o{ schedule_blocks : bloquea
+  patients {
+    uuid id PK
+    uuid doctor_id FK
+    text full_name
+    text phone
+    text phone_digits
+    bool whatsapp_opt_in
+    text status
+  }
+  appointments {
+    uuid id PK
+    uuid patient_id FK
+    timestamptz scheduled_at
+    int duration_minutes
+    text status
+    uuid confirm_token
+    numeric price
+  }
+  session_surveys {
+    uuid id PK
+    uuid appointment_id FK
+    smallint discharge_readiness
+    bool risk_factor
+    timestamptz reviewed_at
+  }
+  schedule_blocks {
+    uuid id PK
+    timestamptz starts_at
+    timestamptz ends_at
+    text reason
+  }
+  reminder_logs {
+    uuid id PK
+    uuid appointment_id FK
+    text channel
+    text status
+  }
+  finance_entries {
+    uuid id PK
+    uuid appointment_id FK
+    text kind
+    numeric amount
+  }

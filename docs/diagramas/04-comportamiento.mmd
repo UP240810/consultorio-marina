@@ -1,0 +1,37 @@
+classDiagram
+  direction LR
+  class NotificationService {
+    <<Strategy · contexto>>
+    -channels NotificationChannel[]
+    +notify(recipient, content)
+  }
+  NotificationService o-- NotificationChannel
+  NotificationChannel <|.. EmailChannel
+  NotificationChannel <|.. WhatsAppChannel
+  class AppointmentState {
+    <<State>>
+    +status
+    +canTransitionTo(target, ctx)
+    +transitionTo(target, ctx)
+    +availableTransitions(ctx)
+  }
+  AppointmentState <|-- AgendadaState
+  AppointmentState <|-- ConfirmadaState
+  AppointmentState <|-- CompletadaState
+  AppointmentState <|-- NoAsistioState
+  AppointmentState <|-- CanceladaState
+  class SurveyService {
+    <<Observer · sujeto>>
+    +subscribe(o)
+    +notifyAll(survey, patient)
+  }
+  SurveyService o-- SurveyObserver
+  SurveyObserver <|.. RiskAlertObserver
+  SurveyObserver <|.. DischargeReadinessObserver
+  class ReplyCommand {
+    <<Command>>
+    +execute(ctx)
+  }
+  ReplyCommand <|.. ConfirmCommand
+  ReplyCommand <|.. CancelCommand
+  ReplyCommand <|.. UnknownCommand

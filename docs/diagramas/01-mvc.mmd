@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph V["Vista · src/app/**/page.tsx, src/components"]
+    P1["Agenda (día/semana/mes)"]
+    P2["Expediente del paciente"]
+    P3["Confirmación pública"]
+  end
+  subgraph C["Controlador · src/app/api/**/route.ts"]
+    A1["/api/appointments"]
+    A2["/api/confirm/[token]"]
+    A3["/api/whatsapp/webhook"]
+    F["AppointmentService (Facade)"]
+  end
+  subgraph M["Modelo · src/types, src/lib/repositories, db/schema.sql"]
+    R1["AppointmentRepository"]
+    R2["PatientRepository"]
+    R3["ScheduleBlockRepository"]
+    DB[("PostgreSQL + RLS")]
+  end
+  P1 -- fetch --> A1
+  P3 -- fetch --> A2
+  A1 --> F
+  A2 --> F
+  A3 --> F
+  F --> R1 & R2 & R3
+  R1 & R2 & R3 --> DB
+  DB -. datos .-> P1 & P2
